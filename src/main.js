@@ -3,6 +3,7 @@ import { Creatures } from './creatures.js';
 import { Inventory, Loot, ITEMS } from './loot.js';
 import { Builder, BLOCKS, BLOCK_IDS, harvest } from './build.js';
 import { Audio3D } from './audio.js';
+import { Sky } from './sky.js';
 
 const audio = new Audio3D();
 addEventListener('pointerdown', () => audio.unlock(), { once: true }); // le navigateur exige un geste avant tout son
@@ -24,10 +25,17 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x445533, 0.6);
 const sun = new THREE.DirectionalLight(0xfff2d0, 1);
 scene.add(hemi, sun, sun.target);
 
-const water = new THREE.Mesh(
-  new THREE.PlaneGeometry(RADIUS * SIZE * 3, RADIUS * SIZE * 3).rotateX(-Math.PI / 2),
-  new THREE.MeshLambertMaterial({ color: 0x2a6fb0, transparent: true, opacity: 0.82 }));
-scene.add(water);
+// ombres : la caméra de la lumière suit le joueur et couvre ±70 unités
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 500 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+
+const skyFx = new Sky(scene, RADIUS); // soleil, lune, étoiles, nuages, eau
 
 const world = new World(scene, RADIUS);
 const [sx, sz] = findSpawn();
@@ -64,12 +72,13 @@ function updateSky(dt, p) {
   const a = (clock / DAY) * Math.PI * 2, elev = Math.sin(a);
   sun.position.set(p.x + Math.cos(a) * 200, p.y + elev * 200, p.z + 60);
   sun.target.position.copy(p);
-  sun.intensity = Math.max(0, elev) * 1.1;
-  hemi.intensity = 0.12 + 0.5 * Math.max(0, elev);
+  sun.intensity = THREE.MathUtils.smoothstep(elev, 0, 0.35) * 1.2;
+  hemi.intensity = 0.22 + 0.45 * Math.max(0, elev); // clair de lune minimal la nuit
   sky.copy(NIGHT).lerp(DAYC, THREE.MathUtils.smoothstep(elev, -0.1, 0.3));
   sky.lerp(DUSK, Math.max(0, 1 - Math.abs(elev) * 5) * 0.6);
   scene.background = sky;
   scene.fog.color.copy(sky);
+  skyFx.update(p, a, elev, dt);
   return elev;
 }
 
@@ -167,7 +176,6 @@ renderer.setAnimationLoop(() => {
   if (hp <= 0) { // mort : retour au point d'apparition
     hp = MAXHP; p.set(sx, heightAt(sx, sz) + EYE, sz); player.vy = 0; creatures.clearHostiles(); say("Tu es mort !"); msgT = 3; audio.sfx("death");
   }
-  water.position.set(p.x, 0, p.z);
 
   camera.position.copy(p);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
@@ -177,4 +185,4 @@ renderer.setAnimationLoop(() => {
   const h = (clock / DAY * 24 + 6) % 24;
   hud.textContent = `${BIOMES[biomeAt(p.x, p.z)].name}\nX ${p.x | 0}  Z ${p.z | 0}  Alt ${(p.y - EYE) | 0}\n${String(h | 0).padStart(2, '0')}h${String(((h % 1) * 60) | 0).padStart(2, '0')}${player.fly ? '  ✈ vol' : ''}\n♥ ${'█'.repeat(Math.ceil(hp / 2))}${'░'.repeat(MAXHP / 2 - Math.ceil(hp / 2))}  Kills ${creatures.kills}${msgT > 0 ? '\n' + msg : ''}${buildMode ? `\n🔨 ${BLOCK_IDS.map((id, i) => `${i + 1}.${BLOCKS[id].name}${i === blockSel ? '◀' : ''}(${inv.items[BLOCKS[id].item] || 0})`).join(' ')}\nClic droit poser · gauche casser` : ''}`;
 });
-window.dbg = { creatures, player, world, builder, inv, camera, audio }; // debug console
+window.dbg = { creatures, player, world, builder, inv, camera, audio, setClock: (t) => (clock = t * DAY) }; // debug console

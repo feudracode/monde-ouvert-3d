@@ -30,6 +30,7 @@ function model(key) {
     leg.position.set(sx * w * 0.35, t.leg, sz * l * 0.35); g.add(leg); legs.push(leg);
   }
   g.userData.legs = legs;
+  g.traverse((o) => (o.castShadow = true));
   return g;
 }
 

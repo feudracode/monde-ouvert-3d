@@ -102,10 +102,51 @@ function buildProps(cx, cz, group) {
     dummy.updateMatrix();
     (groups[b.prop] ||= []).push(dummy.matrix.clone());
   }
+  const tint = new THREE.Color();
+  for (const [type, mats] of Object.entries(groups)) {
+    const m = new THREE.InstancedMesh(PROPS[type], propMaterial, mats.length);
+    mats.forEach((mat, i) => {
+      m.setMatrixAt(i, mat);
+      const v = 0.85 + hash(cx * 100 + i, cz * 100 + i, 9) * 0.3; // légère variation de teinte par instance
+      m.setColorAt(i, tint.setRGB(v, v, v));
+    });
+    m.castShadow = m.receiveShadow = true;
+    m.userData = { type, hits: new Map(), gone: new Set() }; // pour la récolte
+    group.add(m);
+  }
+  buildDeco(cx, cz, group);
+}
+
+// Décor : herbes, fleurs, buissons (sans collision, sans ombre portée, non récoltables).
+const DECO = {
+  plains:   { d: 0.55, t: ['tuft', 'tuft', 'tuft', 'flowerY', 'flowerR', 'flowerB', 'bush'] },
+  forest:   { d: 0.4,  t: ['tuft', 'bush', 'bush', 'flowerB'] },
+  jungle:   { d: 0.5,  t: ['bush', 'tuft', 'flowerR'] },
+  taiga:    { d: 0.25, t: ['tuft', 'bush'] },
+  desert:   { d: 0.12, t: ['shrub'] },
+  tundra:   { d: 0.08, t: ['tuft'] },
+  mountain: { d: 0.05, t: ['tuft'] },
+};
+function buildDeco(cx, cz, group) {
+  const groups = {}, dummy = new THREE.Object3D(), C = 4;
+  for (let gz = 0; gz < SIZE / C; gz++) for (let gx = 0; gx < SIZE / C; gx++) {
+    const a = cx * 16 + gx, b = cz * 16 + gz;
+    const wx = cx * SIZE + gx * C + hash(a, b, 11) * C, wz = cz * SIZE + gz * C + hash(a, b, 12) * C;
+    const h = heightAt(wx, wz);
+    if (h < 1.5) continue;
+    const d = DECO[biomeAt(wx, wz, h)];
+    if (!d || hash(a, b, 13) > d.d) continue;
+    dummy.position.set(wx, h - 0.05, wz);
+    dummy.rotation.y = hash(a, b, 14) * 6.28;
+    dummy.scale.setScalar(0.55 + hash(a, b, 15) * 0.5);
+    dummy.updateMatrix();
+    (groups[d.t[Math.floor(hash(a, b, 16) * d.t.length)]] ||= []).push(dummy.matrix.clone());
+  }
   for (const [type, mats] of Object.entries(groups)) {
     const m = new THREE.InstancedMesh(PROPS[type], propMaterial, mats.length);
     mats.forEach((mat, i) => m.setMatrixAt(i, mat));
-    m.userData = { type, hits: new Map(), gone: new Set() }; // pour la récolte
+    m.receiveShadow = true;
+    m.userData.deco = true; // pas de userData.type : ignoré par la récolte
     group.add(m);
   }
 }
@@ -133,6 +174,7 @@ export class World {
   make(cx, cz) {
     const group = new THREE.Group(), mesh = new THREE.Mesh(buildTerrain(cx, cz), this.material);
     mesh.position.set(cx * SIZE, 0, cz * SIZE);
+    mesh.receiveShadow = true;
     group.add(mesh);
     buildProps(cx, cz, group);
     this.scene.add(group);

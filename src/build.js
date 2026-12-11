@@ -19,7 +19,7 @@ export class Builder {
     const g = new THREE.BoxGeometry(1, 1, 1);
     for (const id of BLOCK_IDS) {
       const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: BLOCKS[id].color }), CAP);
-      m.count = 0; m.frustumCulled = false;
+      m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
       scene.add(m); this.meshes[id] = m;
     }
     this.ghost = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0xffffff }));

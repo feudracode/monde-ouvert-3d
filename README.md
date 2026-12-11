@@ -4,6 +4,7 @@ Jeu 3D à monde ouvert infini généré procéduralement (three.js, sans build).
 Sons et musique générés en direct (Web Audio), sans fichier audio.
 
 **Biomes :** océan, plage, désert, plaine, forêt, jungle, taïga, toundra, montagne, sommets enneigés.
+Rendu : ombres dynamiques, soleil/lune/étoiles, nuages, eau animée, fleurs, herbes et buissons.
 Terrain par chunks streamés autour du joueur, arbres/cactus/rochers instanciés par biome, cycle jour/nuit.
 
 ## Lancer
