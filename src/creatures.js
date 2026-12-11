@@ -54,6 +54,9 @@ export class Creatures {
     this.list.push({ key, t: TYPES[key], mesh, hp: TYPES[key].hp, yaw: Math.random() * 6.28, wander: 0, moving: false, cd: 0, kb: new THREE.Vector3(), phase: 0 });
   }
 
+  // Un ennemi est-il en train de te traquer (dans 70 % de sa portée de détection) ?
+  danger(p) { return this.list.some((c) => c.t.hostile && Math.hypot(c.mesh.position.x - p.x, c.mesh.position.z - p.z) < c.t.detect * 0.7); }
+
   remove(c) { this.scene.remove(c.mesh); this.list.splice(this.list.indexOf(c), 1); }
 
   // hurt(n) : dégâts infligés au joueur

@@ -1,6 +1,7 @@
 # Monde Ouvert 3D
 
 Jeu 3D à monde ouvert infini généré procéduralement (three.js, sans build).
+Sons et musique générés en direct (Web Audio), sans fichier audio.
 
 **Biomes :** océan, plage, désert, plaine, forêt, jungle, taïga, toundra, montagne, sommets enneigés.
 Terrain par chunks streamés autour du joueur, arbres/cactus/rochers instanciés par biome, cycle jour/nuit.
@@ -14,7 +15,7 @@ puis ouvrir http://localhost:8000 (les modules ES exigent un serveur HTTP, pas `
 
 ## Contrôles
 
-ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Clic gauche attaquer · I inventaire · C fabrication · B construction (clic droit poser, gauche casser) · clic sur arbre/rocher récolte · 1-9 manger/fabriquer · Échap pause
+ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Clic gauche attaquer · I inventaire · C fabrication · B construction (clic droit poser, gauche casser) · clic sur arbre/rocher récolte · 1-9 manger/fabriquer · M son · Échap pause
 
 ## Structure
 
@@ -25,4 +26,4 @@ ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler 
 
 ## Idées suivantes
 
-Sons, sauvegarde, eau animée, rivières, grottes.
+Plus de blocs (verre, portes, torches), plus de biomes, rivières, eau animée, grottes, multijoueur.

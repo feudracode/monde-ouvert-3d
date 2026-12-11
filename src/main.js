@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { Creatures } from './creatures.js';
 import { Inventory, Loot, ITEMS } from './loot.js';
 import { Builder, BLOCKS, BLOCK_IDS, harvest } from './build.js';
+import { Audio3D } from './audio.js';
+
+const audio = new Audio3D();
+addEventListener('pointerdown', () => audio.unlock(), { once: true }); // le navigateur exige un geste avant tout son
+addEventListener('keydown', (e) => { if (e.code === 'KeyM') say(audio.toggleMute() ? 'Son coupé' : 'Son activé'); });
 import { World, SIZE, heightAt, biomeAt, BIOMES, findSpawn } from './world.js';
 
 const RADIUS = 5, EYE = 1.7, DAY = 300; // DAY = secondes pour un cycle jour/nuit
@@ -72,25 +77,25 @@ function updateSky(dt, p) {
 const creatures = new Creatures(scene);
 const inv = new Inventory(), loot = new Loot(scene), invEl = document.getElementById('inv'), craftEl = document.getElementById('craft');
 creatures.kills = inv.kills;
-creatures.onKill = (c) => { inv.kills = creatures.kills; inv.save(); loot.drop(c.key, c.mesh.position); };
+creatures.onKill = (c) => { audio.sfx('kill'); inv.kills = creatures.kills; inv.save(); loot.drop(c.key, c.mesh.position); };
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyI') invEl.style.display = invEl.style.display === 'none' ? '' : 'none';
   if (e.code === 'KeyC') craftEl.style.display = craftEl.style.display === 'none' ? '' : 'none';
   if (e.code === 'KeyB') { buildMode = !buildMode; builder.showGhost(null); }
   const m = /^Digit([1-9])$/.exec(e.code);
-  if (m && craftEl.style.display !== 'none') { const r = inv.craft(+m[1] - 1); if (r) say(r); return; }
+  if (m && craftEl.style.display !== 'none') { const r = inv.craft(+m[1] - 1); if (r) { say(r); audio.sfx(r.startsWith('Fabriqué') ? 'craft' : 'deny'); } return; }
   if (m && buildMode) { if (BLOCK_IDS[+m[1] - 1]) blockSel = +m[1] - 1; return; }
   const used = m && inv.use(+m[1] - 1, hp < MAXHP);
   if (used) {
     if (used.full) say('Vie déjà pleine');
-    else if (used.heal) { hp = Math.min(MAXHP, hp + used.heal); say(`${ITEMS[used.id].name} : +${used.heal} ♥`); } else say(`${ITEMS[used.id].name} : non consommable`);
+    else if (used.heal) { audio.sfx('eat'); hp = Math.min(MAXHP, hp + used.heal); say(`${ITEMS[used.id].name} : +${used.heal} ♥`); } else say(`${ITEMS[used.id].name} : non consommable`);
   }
 });
 const MAXHP = 20;
 let hp = MAXHP, sinceHit = 0, atkCd = 0, msg = '', msgT = 0;
 const hurtFx = document.getElementById('hurt');
 const say = (t) => { msg = t; msgT = 1.5; };
-const hurt = (n) => { hp -= n * (1 - inv.stat('red')); sinceHit = 0; hurtFx.style.opacity = 0.6; };
+const hurt = (n) => { audio.sfx('hurt'); hp -= n * (1 - inv.stat('red')); sinceHit = 0; hurtFx.style.opacity = 0.6; };
 const builder = new Builder(scene), aim = new THREE.Vector3();
 let buildMode = false, blockSel = 0;
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -100,19 +105,20 @@ addEventListener('mousedown', (e) => {
   if (buildMode) { // clic droit : poser · clic gauche : casser (rend le matériau)
     const t = builder.target(camera.position, aim), b = BLOCKS[BLOCK_IDS[blockSel]];
     if (e.button === 2 && t?.place) {
-      if (!builder.canPlace(t.place, player.pos, player.pos.y - EYE)) say('Impossible ici');
-      else if (!inv.take(b.item)) say(`Il faut du ${ITEMS[b.item].name}`);
-      else builder.set(t.place, BLOCK_IDS[blockSel]);
-    } else if (e.button === 0 && t?.cell) inv.add(BLOCKS[builder.del(t.cell)].item);
+      if (!builder.canPlace(t.place, player.pos, player.pos.y - EYE)) { say('Impossible ici'); audio.sfx('deny'); }
+      else if (!inv.take(b.item)) { say(`Il faut du ${ITEMS[b.item].name}`); audio.sfx('deny'); }
+      else { builder.set(t.place, BLOCK_IDS[blockSel]); audio.sfx('place'); }
+    } else if (e.button === 0 && t?.cell) { inv.add(BLOCKS[builder.del(t.cell)].item); audio.sfx('break'); }
     return;
   }
   if (e.button !== 0 || atkCd > 0) return;
   atkCd = 0.4;
   const k = creatures.kills, name = creatures.attack(player.pos, player.yaw, inv.stat('dmg') || 5);
-  if (name) return say(creatures.kills > k ? `${name} tué !` : `Touché : ${name}`);
+  if (name) { if (creatures.kills === k) audio.sfx('hit'); return say(creatures.kills > k ? `${name} tué !` : `Touché : ${name}`); }
   const h = harvest(world, camera.position, aim);
   if (h?.refus) say(h.refus);
-  else if (h) { inv.add(h.item, h.n); say(`+${h.n} ${ITEMS[h.item].name}`); }
+  else if (h) { inv.add(h.item, h.n); say(`+${h.n} ${ITEMS[h.item].name}`); audio.sfx(h.item === 'pierre' ? 'mine' : 'chop'); }
+  else audio.sfx('swing');
 });
 
 // --- Boucle --------------------------------------------------------------
@@ -128,7 +134,8 @@ renderer.setAnimationLoop(() => {
   const mv = new THREE.Vector3()
     .addScaledVector(fwd, (keys.KeyW || keys.KeyZ || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0))
     .addScaledVector(side, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.KeyQ || keys.ArrowLeft ? 1 : 0));
-  if (mv.lengthSq()) mv.normalize();
+  const mvLen = mv.length();
+  if (mvLen) mv.normalize();
   mv.multiplyScalar((keys.ShiftLeft ? 14 : 7) * (player.fly ? 3 : swim ? 0.5 : 1) * dt);
   if (!builder.blocked(p.x + mv.x, p.y - EYE, p.z)) p.x += mv.x; // collision par axe avec les blocs
   if (!builder.blocked(p.x, p.y - EYE, p.z + mv.z)) p.z += mv.z;
@@ -137,7 +144,7 @@ renderer.setAnimationLoop(() => {
     p.y = Math.max(p.y + ((keys.Space ? 1 : 0) - (keys.ControlLeft ? 1 : 0)) * 20 * dt, ground);
     player.vy = 0;
   } else {
-    if (keys.Space && p.y <= ground + 0.01) player.vy = 8;
+    if (keys.Space && p.y <= ground + 0.01) { player.vy = 8; audio.sfx('jump'); }
     player.vy -= 25 * dt;
     p.y += player.vy * dt;
     if (p.y < ground) { p.y = ground; player.vy = 0; }
@@ -146,14 +153,19 @@ renderer.setAnimationLoop(() => {
   world.update(p.x, p.z);
   const elev = updateSky(dt, p);
   creatures.update(dt, p, elev < 0.05, hurt);
-  loot.update(dt, p, (id, n) => { inv.add(id, n); say(`+${n} ${ITEMS[id].name}`); });
+  audio.update(dt, {
+    moving: mvLen > 0, sprint: !!keys.ShiftLeft, onGround: !player.fly && p.y <= ground + 0.05 && !swim, wade: swim,
+    biome: biomeAt(p.x, p.z, gh), night: elev < 0.05, h: p.y - EYE, danger: creatures.danger(p),
+    nearWater: Math.max(0, Math.min(1, (6 - gh) / 6)),
+  });
+  loot.update(dt, p, (id, n) => { audio.sfx('pickup'); inv.add(id, n); say(`+${n} ${ITEMS[id].name}`); });
   invEl.textContent = inv.text();
   craftEl.textContent = inv.craftText();
   atkCd -= dt; msgT -= dt; sinceHit += dt;
   hurtFx.style.opacity = Math.max(0, hurtFx.style.opacity - dt * 1.5);
   if (sinceHit > 5) hp = Math.min(MAXHP, hp + dt * 0.5);
   if (hp <= 0) { // mort : retour au point d'apparition
-    hp = MAXHP; p.set(sx, heightAt(sx, sz) + EYE, sz); player.vy = 0; creatures.clearHostiles(); say('Tu es mort !'); msgT = 3;
+    hp = MAXHP; p.set(sx, heightAt(sx, sz) + EYE, sz); player.vy = 0; creatures.clearHostiles(); say("Tu es mort !"); msgT = 3; audio.sfx("death");
   }
   water.position.set(p.x, 0, p.z);
 
@@ -165,4 +177,4 @@ renderer.setAnimationLoop(() => {
   const h = (clock / DAY * 24 + 6) % 24;
   hud.textContent = `${BIOMES[biomeAt(p.x, p.z)].name}\nX ${p.x | 0}  Z ${p.z | 0}  Alt ${(p.y - EYE) | 0}\n${String(h | 0).padStart(2, '0')}h${String(((h % 1) * 60) | 0).padStart(2, '0')}${player.fly ? '  ✈ vol' : ''}\n♥ ${'█'.repeat(Math.ceil(hp / 2))}${'░'.repeat(MAXHP / 2 - Math.ceil(hp / 2))}  Kills ${creatures.kills}${msgT > 0 ? '\n' + msg : ''}${buildMode ? `\n🔨 ${BLOCK_IDS.map((id, i) => `${i + 1}.${BLOCKS[id].name}${i === blockSel ? '◀' : ''}(${inv.items[BLOCKS[id].item] || 0})`).join(' ')}\nClic droit poser · gauche casser` : ''}`;
 });
-window.dbg = { creatures, player, world, builder, inv, camera }; // debug console
+window.dbg = { creatures, player, world, builder, inv, camera, audio }; // debug console
