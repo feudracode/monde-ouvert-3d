@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Creatures } from './creatures.js';
 import { World, SIZE, heightAt, biomeAt, BIOMES, findSpawn } from './world.js';
 
 const RADIUS = 5, EYE = 1.7, DAY = 300; // DAY = secondes pour un cycle jour/nuit
@@ -62,7 +63,22 @@ function updateSky(dt, p) {
   sky.lerp(DUSK, Math.max(0, 1 - Math.abs(elev) * 5) * 0.6);
   scene.background = sky;
   scene.fog.color.copy(sky);
+  return elev;
 }
+
+// --- Combat / créatures --------------------------------------------------
+const creatures = new Creatures(scene);
+const MAXHP = 20;
+let hp = MAXHP, sinceHit = 0, atkCd = 0, msg = '', msgT = 0;
+const hurtFx = document.getElementById('hurt');
+const say = (t) => { msg = t; msgT = 1.5; };
+const hurt = (n) => { hp -= n; sinceHit = 0; hurtFx.style.opacity = 0.6; };
+addEventListener('mousedown', () => {
+  if (!document.pointerLockElement || atkCd > 0) return;
+  atkCd = 0.4;
+  const k = creatures.kills, name = creatures.attack(player.pos, player.yaw);
+  if (name) say(creatures.kills > k ? `${name} tué !` : `Touché : ${name}`);
+});
 
 // --- Boucle --------------------------------------------------------------
 const fwd = new THREE.Vector3(), side = new THREE.Vector3();
@@ -91,7 +107,14 @@ renderer.setAnimationLoop(() => {
   }
 
   world.update(p.x, p.z);
-  updateSky(dt, p);
+  const elev = updateSky(dt, p);
+  creatures.update(dt, p, elev < 0.05, hurt);
+  atkCd -= dt; msgT -= dt; sinceHit += dt;
+  hurtFx.style.opacity = Math.max(0, hurtFx.style.opacity - dt * 1.5);
+  if (sinceHit > 5) hp = Math.min(MAXHP, hp + dt * 0.5);
+  if (hp <= 0) { // mort : retour au point d'apparition
+    hp = MAXHP; p.set(sx, heightAt(sx, sz) + EYE, sz); player.vy = 0; creatures.clearHostiles(); say('Tu es mort !'); msgT = 3;
+  }
   water.position.set(p.x, 0, p.z);
 
   camera.position.copy(p);
@@ -99,5 +122,6 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 
   const h = (clock / DAY * 24 + 6) % 24;
-  hud.textContent = `${BIOMES[biomeAt(p.x, p.z)].name}\nX ${p.x | 0}  Z ${p.z | 0}  Alt ${(p.y - EYE) | 0}\n${String(h | 0).padStart(2, '0')}h${String(((h % 1) * 60) | 0).padStart(2, '0')}${player.fly ? '  ✈ vol' : ''}`;
+  hud.textContent = `${BIOMES[biomeAt(p.x, p.z)].name}\nX ${p.x | 0}  Z ${p.z | 0}  Alt ${(p.y - EYE) | 0}\n${String(h | 0).padStart(2, '0')}h${String(((h % 1) * 60) | 0).padStart(2, '0')}${player.fly ? '  ✈ vol' : ''}\n♥ ${'█'.repeat(Math.ceil(hp / 2))}${'░'.repeat(MAXHP / 2 - Math.ceil(hp / 2))}  Kills ${creatures.kills}${msgT > 0 ? '\n' + msg : ''}`;
 });
+window.dbg = { creatures, player, world }; // debug console

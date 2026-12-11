@@ -14,7 +14,7 @@ puis ouvrir http://localhost:8000 (les modules ES exigent un serveur HTTP, pas `
 
 ## Contrôles
 
-ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Échap pause
+ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Clic gauche attaquer · Échap pause
 
 ## Structure
 
@@ -25,4 +25,4 @@ ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler 
 
 ## Idées suivantes
 
-Ennemis/animaux, inventaire, construction, sons, sauvegarde, eau animée, rivières, grottes.
+Inventaire, construction, sons, sauvegarde, eau animée, rivières, grottes.
