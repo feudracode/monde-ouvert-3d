@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+import { World, SIZE, heightAt, biomeAt, BIOMES, findSpawn } from './world.js';
+
+const RADIUS = 5, EYE = 1.7, DAY = 300; // DAY = secondes pour un cycle jour/nuit
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x87ceeb, 40, RADIUS * SIZE * 0.9);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, RADIUS * SIZE * 1.3);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445533, 0.6);
+const sun = new THREE.DirectionalLight(0xfff2d0, 1);
+scene.add(hemi, sun, sun.target);
+
+const water = new THREE.Mesh(
+  new THREE.PlaneGeometry(RADIUS * SIZE * 3, RADIUS * SIZE * 3).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0x2a6fb0, transparent: true, opacity: 0.82 }));
+scene.add(water);
+
+const world = new World(scene, RADIUS);
+const [sx, sz] = findSpawn();
+const player = { pos: new THREE.Vector3(sx, heightAt(sx, sz) + EYE, sz), vy: 0, yaw: 0, pitch: 0, fly: false };
+world.update(sx, sz, 1000); // chargement initial complet
+
+// --- Entrées -------------------------------------------------------------
+const keys = {};
+const help = document.getElementById('help'), hud = document.getElementById('hud');
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'KeyF') player.fly = !player.fly;
+  if (e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', (e) => (keys[e.code] = false));
+help.addEventListener('click', () => renderer.domElement.requestPointerLock());
+document.addEventListener('pointerlockchange', () => (help.style.display = document.pointerLockElement ? 'none' : 'flex'));
+document.addEventListener('mousemove', (e) => {
+  if (!document.pointerLockElement) return;
+  player.yaw -= e.movementX * 0.002;
+  player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.002));
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// --- Jour / nuit ---------------------------------------------------------
+const NIGHT = new THREE.Color(0x05070f), DAYC = new THREE.Color(0x87ceeb), DUSK = new THREE.Color(0xff8c4a);
+const sky = new THREE.Color();
+let clock = DAY * 0.25;
+function updateSky(dt, p) {
+  clock += dt;
+  const a = (clock / DAY) * Math.PI * 2, elev = Math.sin(a);
+  sun.position.set(p.x + Math.cos(a) * 200, p.y + elev * 200, p.z + 60);
+  sun.target.position.copy(p);
+  sun.intensity = Math.max(0, elev) * 1.1;
+  hemi.intensity = 0.12 + 0.5 * Math.max(0, elev);
+  sky.copy(NIGHT).lerp(DAYC, THREE.MathUtils.smoothstep(elev, -0.1, 0.3));
+  sky.lerp(DUSK, Math.max(0, 1 - Math.abs(elev) * 5) * 0.6);
+  scene.background = sky;
+  scene.fog.color.copy(sky);
+}
+
+// --- Boucle --------------------------------------------------------------
+const fwd = new THREE.Vector3(), side = new THREE.Vector3();
+let last = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  const p = player.pos, gh = heightAt(p.x, p.z), swim = gh < -0.8, ground = Math.max(gh, -0.8) + EYE;
+
+  fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  side.set(-fwd.z, 0, fwd.x).negate();
+  const mv = new THREE.Vector3()
+    .addScaledVector(fwd, (keys.KeyW || keys.KeyZ || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0))
+    .addScaledVector(side, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.KeyQ || keys.ArrowLeft ? 1 : 0));
+  if (mv.lengthSq()) mv.normalize();
+  p.addScaledVector(mv, (keys.ShiftLeft ? 14 : 7) * (player.fly ? 3 : swim ? 0.5 : 1) * dt);
+
+  if (player.fly) {
+    p.y = Math.max(p.y + ((keys.Space ? 1 : 0) - (keys.ControlLeft ? 1 : 0)) * 20 * dt, ground);
+    player.vy = 0;
+  } else {
+    if (keys.Space && p.y <= ground + 0.01) player.vy = 8;
+    player.vy -= 25 * dt;
+    p.y += player.vy * dt;
+    if (p.y < ground) { p.y = ground; player.vy = 0; }
+  }
+
+  world.update(p.x, p.z);
+  updateSky(dt, p);
+  water.position.set(p.x, 0, p.z);
+
+  camera.position.copy(p);
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  renderer.render(scene, camera);
+
+  const h = (clock / DAY * 24 + 6) % 24;
+  hud.textContent = `${BIOMES[biomeAt(p.x, p.z)].name}\nX ${p.x | 0}  Z ${p.z | 0}  Alt ${(p.y - EYE) | 0}\n${String(h | 0).padStart(2, '0')}h${String(((h % 1) * 60) | 0).padStart(2, '0')}${player.fly ? '  ✈ vol' : ''}`;
+});

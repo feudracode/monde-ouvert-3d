@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Monde Ouvert 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;color:#fff}
+  canvas{display:block}
+  #hud{position:fixed;top:10px;left:10px;padding:8px 12px;background:#0006;border-radius:6px;font-size:14px;line-height:1.5;pointer-events:none;white-space:pre}
+  #help{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;text-align:center;cursor:pointer;font-size:18px;line-height:1.8}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<div id="help"><div><b style="font-size:28px">Monde Ouvert 3D</b><br>Clique pour jouer<br>ZQSD / WASD : bouger · Souris : regarder · Espace : sauter<br>Shift : courir · F : voler / marcher · Échap : pause</div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

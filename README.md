@@ -1,0 +1,28 @@
+# Monde Ouvert 3D
+
+Jeu 3D à monde ouvert infini généré procéduralement (three.js, sans build).
+
+**Biomes :** océan, plage, désert, plaine, forêt, jungle, taïga, toundra, montagne, sommets enneigés.
+Terrain par chunks streamés autour du joueur, arbres/cactus/rochers instanciés par biome, cycle jour/nuit.
+
+## Lancer
+
+```
+python -m http.server 8000
+```
+puis ouvrir http://localhost:8000 (les modules ES exigent un serveur HTTP, pas `file://`).
+
+## Contrôles
+
+ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Échap pause
+
+## Structure
+
+- `src/noise.js` bruit de Perlin + fBm
+- `src/world.js` hauteur, biomes, chunks, props
+- `src/props.js` modèles d'arbres/cactus/rochers
+- `src/main.js` rendu, joueur, jour/nuit, HUD
+
+## Idées suivantes
+
+Ennemis/animaux, inventaire, construction, sons, sauvegarde, eau animée, rivières, grottes.
