@@ -102,7 +102,7 @@ export class Creatures {
     }
     if (!best) return null;
     best.kb.set(fx * 8, 0, fz * 8);
-    if ((best.hp -= dmg) <= 0) { this.remove(best); this.kills++; }
+    if ((best.hp -= dmg) <= 0) { this.remove(best); this.kills++; this.onKill?.(best); }
     return best.t.name;
   }
 }

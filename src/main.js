@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Creatures } from './creatures.js';
+import { Inventory, Loot, ITEMS } from './loot.js';
 import { World, SIZE, heightAt, biomeAt, BIOMES, findSpawn } from './world.js';
 
 const RADIUS = 5, EYE = 1.7, DAY = 300; // DAY = secondes pour un cycle jour/nuit
@@ -68,6 +69,17 @@ function updateSky(dt, p) {
 
 // --- Combat / créatures --------------------------------------------------
 const creatures = new Creatures(scene);
+const inv = new Inventory(), loot = new Loot(scene), invEl = document.getElementById('inv');
+creatures.kills = inv.kills;
+creatures.onKill = (c) => { inv.kills = creatures.kills; inv.save(); loot.drop(c.key, c.mesh.position); };
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyI') invEl.style.display = invEl.style.display === 'none' ? '' : 'none';
+  const m = /^Digit([1-9])$/.exec(e.code);
+  const used = m && inv.use(+m[1] - 1);
+  if (used) {
+    if (used.heal) { hp = Math.min(MAXHP, hp + used.heal); say(`${ITEMS[used.id].name} : +${used.heal} ♥`); } else say(`${ITEMS[used.id].name} : non consommable`);
+  }
+});
 const MAXHP = 20;
 let hp = MAXHP, sinceHit = 0, atkCd = 0, msg = '', msgT = 0;
 const hurtFx = document.getElementById('hurt');
@@ -109,6 +121,8 @@ renderer.setAnimationLoop(() => {
   world.update(p.x, p.z);
   const elev = updateSky(dt, p);
   creatures.update(dt, p, elev < 0.05, hurt);
+  loot.update(dt, p, (id, n) => { inv.add(id, n); say(`+${n} ${ITEMS[id].name}`); });
+  invEl.textContent = inv.text();
   atkCd -= dt; msgT -= dt; sinceHit += dt;
   hurtFx.style.opacity = Math.max(0, hurtFx.style.opacity - dt * 1.5);
   if (sinceHit > 5) hp = Math.min(MAXHP, hp + dt * 0.5);
