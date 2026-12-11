@@ -10,7 +10,23 @@ export const ITEMS = {
   ramure:   { name: 'Ramure',            color: 0x9c7a4a },
   dard:     { name: 'Dard',              color: 0xaa44aa },
   chitine:  { name: 'Chitine',           color: 0x3a3a88 },
+  viande_cuite: { name: 'Viande cuite',  color: 0x9b5a2a, heal: 12 },
+  // équipements (dmg = dégâts du coup, red = réduction des dégâts subis) : le meilleur possédé est actif
+  epee_os:        { name: 'Épée en os',        color: 0xf0f0f0, dmg: 8 },
+  lance_croc:     { name: 'Lance de croc',     color: 0xf5f0c8, dmg: 11 },
+  epee_chitine:   { name: 'Épée de chitine',   color: 0x5a5acc, dmg: 14 },
+  armure_cuir:    { name: 'Armure de cuir',    color: 0x8b5a2b, red: 0.25 },
+  armure_chitine: { name: 'Armure de chitine', color: 0x3a3a88, red: 0.5 },
 };
+
+export const RECIPES = [
+  { out: 'viande_cuite',   cost: { viande: 1 } },
+  { out: 'epee_os',        cost: { os: 3, cuir: 1 } },
+  { out: 'lance_croc',     cost: { croc: 3, ramure: 1 } },
+  { out: 'epee_chitine',   cost: { chitine: 3, dard: 2 } },
+  { out: 'armure_cuir',    cost: { cuir: 4 } },
+  { out: 'armure_chitine', cost: { chitine: 4, cuir: 2 } },
+];
 
 // [objet, probabilité, min, max] par créature
 const DROPS = {
@@ -32,17 +48,41 @@ export class Inventory {
   }
   save() { localStorage.setItem(SAVE, JSON.stringify({ items: this.items, kills: this.kills })); }
   add(id, n = 1) { this.items[id] = (this.items[id] || 0) + n; this.save(); }
+  // Meilleure valeur d'une stat (dmg / red) parmi les équipements possédés.
+  stat(k) { return Math.max(0, ...Object.keys(this.items).map((id) => ITEMS[id][k] || 0)); }
+  canCraft(r) {
+    const o = ITEMS[r.out];
+    if ((o.dmg || o.red) && this.items[r.out]) return false; // équipement déjà possédé
+    return Object.entries(r.cost).every(([id, n]) => (this.items[id] || 0) >= n);
+  }
+  craft(i) {
+    const r = RECIPES[i];
+    if (!r) return null;
+    const gear = ITEMS[r.out].dmg || ITEMS[r.out].red;
+    if (gear && this.items[r.out]) return `${ITEMS[r.out].name} : déjà possédé`;
+    if (!this.canCraft(r)) return 'Matériaux insuffisants';
+    for (const [id, n] of Object.entries(r.cost)) if ((this.items[id] -= n) <= 0) delete this.items[id];
+    this.add(r.out);
+    return `Fabriqué : ${ITEMS[r.out].name}`;
+  }
+  craftText() {
+    const rows = RECIPES.map((r, i) => `${this.canCraft(r) ? '✓' : '✗'} ${i + 1}. ${ITEMS[r.out].name} ← ${Object.entries(r.cost).map(([id, n]) => `${n} ${ITEMS[id].name}`).join(', ')}`);
+    return 'Fabrication [C]\n' + rows.join('\n') + '\nChiffre = fabriquer';
+  }
   // Utilise le n-ième objet (0-based). Retourne { id, heal } si consommé, sinon null.
-  use(slot) {
+  // canHeal=false : la nourriture n'est pas consommée (vie pleine).
+  use(slot, canHeal = true) {
     const id = Object.keys(this.items)[slot];
     if (!id || !ITEMS[id].heal) return id ? { id, heal: 0 } : null;
+    if (!canHeal) return { id, heal: 0, full: true };
     if (--this.items[id] <= 0) delete this.items[id];
     this.save();
     return { id, heal: ITEMS[id].heal };
   }
   text() {
     const rows = Object.entries(this.items).slice(0, 9).map(([id, n], i) => `${i + 1}. ${ITEMS[id].name} ×${n}${ITEMS[id].heal ? `  (+${ITEMS[id].heal} ♥)` : ''}`);
-    return 'Inventaire [I]\n' + (rows.join('\n') || '(vide)') + (rows.length ? '\nChiffre = manger' : '');
+    return 'Inventaire [I]\n' + (rows.join('\n') || '(vide)') + (rows.length ? '\nChiffre = manger' : '') +
+      `\n⚔ ${this.stat('dmg') || 5}  🛡 ${Math.round(this.stat('red') * 100)}%`;
   }
 }
 

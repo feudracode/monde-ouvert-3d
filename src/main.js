@@ -69,26 +69,29 @@ function updateSky(dt, p) {
 
 // --- Combat / créatures --------------------------------------------------
 const creatures = new Creatures(scene);
-const inv = new Inventory(), loot = new Loot(scene), invEl = document.getElementById('inv');
+const inv = new Inventory(), loot = new Loot(scene), invEl = document.getElementById('inv'), craftEl = document.getElementById('craft');
 creatures.kills = inv.kills;
 creatures.onKill = (c) => { inv.kills = creatures.kills; inv.save(); loot.drop(c.key, c.mesh.position); };
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyI') invEl.style.display = invEl.style.display === 'none' ? '' : 'none';
+  if (e.code === 'KeyC') craftEl.style.display = craftEl.style.display === 'none' ? '' : 'none';
   const m = /^Digit([1-9])$/.exec(e.code);
-  const used = m && inv.use(+m[1] - 1);
+  if (m && craftEl.style.display !== 'none') { const r = inv.craft(+m[1] - 1); if (r) say(r); return; }
+  const used = m && inv.use(+m[1] - 1, hp < MAXHP);
   if (used) {
-    if (used.heal) { hp = Math.min(MAXHP, hp + used.heal); say(`${ITEMS[used.id].name} : +${used.heal} ♥`); } else say(`${ITEMS[used.id].name} : non consommable`);
+    if (used.full) say('Vie déjà pleine');
+    else if (used.heal) { hp = Math.min(MAXHP, hp + used.heal); say(`${ITEMS[used.id].name} : +${used.heal} ♥`); } else say(`${ITEMS[used.id].name} : non consommable`);
   }
 });
 const MAXHP = 20;
 let hp = MAXHP, sinceHit = 0, atkCd = 0, msg = '', msgT = 0;
 const hurtFx = document.getElementById('hurt');
 const say = (t) => { msg = t; msgT = 1.5; };
-const hurt = (n) => { hp -= n; sinceHit = 0; hurtFx.style.opacity = 0.6; };
+const hurt = (n) => { hp -= n * (1 - inv.stat('red')); sinceHit = 0; hurtFx.style.opacity = 0.6; };
 addEventListener('mousedown', () => {
   if (!document.pointerLockElement || atkCd > 0) return;
   atkCd = 0.4;
-  const k = creatures.kills, name = creatures.attack(player.pos, player.yaw);
+  const k = creatures.kills, name = creatures.attack(player.pos, player.yaw, inv.stat('dmg') || 5);
   if (name) say(creatures.kills > k ? `${name} tué !` : `Touché : ${name}`);
 });
 
@@ -123,6 +126,7 @@ renderer.setAnimationLoop(() => {
   creatures.update(dt, p, elev < 0.05, hurt);
   loot.update(dt, p, (id, n) => { inv.add(id, n); say(`+${n} ${ITEMS[id].name}`); });
   invEl.textContent = inv.text();
+  craftEl.textContent = inv.craftText();
   atkCd -= dt; msgT -= dt; sinceHit += dt;
   hurtFx.style.opacity = Math.max(0, hurtFx.style.opacity - dt * 1.5);
   if (sinceHit > 5) hp = Math.min(MAXHP, hp + dt * 0.5);

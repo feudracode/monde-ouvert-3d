@@ -14,7 +14,7 @@ puis ouvrir http://localhost:8000 (les modules ES exigent un serveur HTTP, pas `
 
 ## Contrôles
 
-ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Clic gauche attaquer · I inventaire · 1-9 manger · Échap pause
+ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Clic gauche attaquer · I inventaire · C fabrication · 1-9 manger/fabriquer · Échap pause
 
 ## Structure
 
