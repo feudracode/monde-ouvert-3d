@@ -14,7 +14,7 @@ puis ouvrir http://localhost:8000 (les modules ES exigent un serveur HTTP, pas `
 
 ## Contrôles
 
-ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Clic gauche attaquer · I inventaire · C fabrication · 1-9 manger/fabriquer · Échap pause
+ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler (Espace/Ctrl monter/descendre) · Clic gauche attaquer · I inventaire · C fabrication · B construction (clic droit poser, gauche casser) · clic sur arbre/rocher récolte · 1-9 manger/fabriquer · Échap pause
 
 ## Structure
 
@@ -25,4 +25,4 @@ ZQSD/WASD bouger · Souris regarder · Espace sauter · Shift courir · F voler 
 
 ## Idées suivantes
 
-Construction, sons, sauvegarde, eau animée, rivières, grottes.
+Sons, sauvegarde, eau animée, rivières, grottes.

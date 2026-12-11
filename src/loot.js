@@ -10,6 +10,8 @@ export const ITEMS = {
   ramure:   { name: 'Ramure',            color: 0x9c7a4a },
   dard:     { name: 'Dard',              color: 0xaa44aa },
   chitine:  { name: 'Chitine',           color: 0x3a3a88 },
+  bois:     { name: 'Bois',              color: 0xb5894f },
+  pierre:   { name: 'Pierre',            color: 0x8a8a8a },
   viande_cuite: { name: 'Viande cuite',  color: 0x9b5a2a, heal: 12 },
   // équipements (dmg = dégâts du coup, red = réduction des dégâts subis) : le meilleur possédé est actif
   epee_os:        { name: 'Épée en os',        color: 0xf0f0f0, dmg: 8 },
@@ -69,19 +71,27 @@ export class Inventory {
     const rows = RECIPES.map((r, i) => `${this.canCraft(r) ? '✓' : '✗'} ${i + 1}. ${ITEMS[r.out].name} ← ${Object.entries(r.cost).map(([id, n]) => `${n} ${ITEMS[id].name}`).join(', ')}`);
     return 'Fabrication [C]\n' + rows.join('\n') + '\nChiffre = fabriquer';
   }
-  // Utilise le n-ième objet (0-based). Retourne { id, heal } si consommé, sinon null.
+  take(id, n = 1) {
+    if ((this.items[id] || 0) < n) return false;
+    if ((this.items[id] -= n) <= 0) delete this.items[id];
+    this.save();
+    return true;
+  }
+  foods() { return Object.keys(this.items).filter((id) => ITEMS[id].heal); }
+  // Mange la n-ième nourriture (0-based). Retourne { id, heal } si consommée, sinon null.
   // canHeal=false : la nourriture n'est pas consommée (vie pleine).
   use(slot, canHeal = true) {
-    const id = Object.keys(this.items)[slot];
-    if (!id || !ITEMS[id].heal) return id ? { id, heal: 0 } : null;
+    const id = this.foods()[slot];
+    if (!id) return null;
     if (!canHeal) return { id, heal: 0, full: true };
     if (--this.items[id] <= 0) delete this.items[id];
     this.save();
     return { id, heal: ITEMS[id].heal };
   }
   text() {
-    const rows = Object.entries(this.items).slice(0, 9).map(([id, n], i) => `${i + 1}. ${ITEMS[id].name} ×${n}${ITEMS[id].heal ? `  (+${ITEMS[id].heal} ♥)` : ''}`);
-    return 'Inventaire [I]\n' + (rows.join('\n') || '(vide)') + (rows.length ? '\nChiffre = manger' : '') +
+    const food = this.foods(), ids = [...food, ...Object.keys(this.items).filter((id) => !ITEMS[id].heal)];
+    const rows = ids.map((id) => `${ITEMS[id].heal ? `${food.indexOf(id) + 1}.` : '·'} ${ITEMS[id].name} ×${this.items[id]}${ITEMS[id].heal ? `  (+${ITEMS[id].heal} ♥)` : ''}`);
+    return 'Inventaire [I]\n' + (rows.join('\n') || '(vide)') + (food.length ? '\nChiffre = manger' : '') +
       `\n⚔ ${this.stat('dmg') || 5}  🛡 ${Math.round(this.stat('red') * 100)}%`;
   }
 }

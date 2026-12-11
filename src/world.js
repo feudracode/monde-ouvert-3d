@@ -105,6 +105,7 @@ function buildProps(cx, cz, group) {
   for (const [type, mats] of Object.entries(groups)) {
     const m = new THREE.InstancedMesh(PROPS[type], propMaterial, mats.length);
     mats.forEach((mat, i) => m.setMatrixAt(i, mat));
+    m.userData = { type, hits: new Map(), gone: new Set() }; // pour la récolte
     group.add(m);
   }
 }
